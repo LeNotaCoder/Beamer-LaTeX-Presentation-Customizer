@@ -1,30 +1,55 @@
 """
 Data chunking utilities
 """
+import re
 from typing import List
 from models import ExtractedData
 
-
 class DataChunker:
-    """Split extracted data into chunks."""
-    
+    """Split extracted data into semantic chunks based on research-paper section boundaries."""
+
+    SECTION_PATTERN = re.compile(
+        r'(?m)^('
+        r'(?:\d+(?:\.\d+)*)\s*[\.:]|'          # Numbered sections: 1., 2.3., 4.1.2:
+        r'(?:[IVXLCDM]+\.)\s*|'                # Roman numerals: I., IV., VIII.
+        r'(?:Abstract|Introduction|Method|Methods|Materials|Results|Discussion|Conclusion|References)'
+        r')'
+    )
+
     @staticmethod
-    def chunk_data(extracted_data: ExtractedData, num_chunks: int = 5) -> List[str]:
-        """Split data into roughly equal chunks by character count."""
+    def chunk_data(extracted_data: ExtractedData, target_chunk_size: int = 4000) -> List[str]:
         text = extracted_data.raw_text or ""
         if not text:
-            return ["" for _ in range(num_chunks)]
-        chunk_size = max(1, len(text) // num_chunks)
-        
+            return []
+
         chunks = []
-        for i in range(num_chunks):
-            start = i * chunk_size
-            end = start + chunk_size if i < num_chunks - 1 else len(text)
-            chunks.append(text[start:end])
-        
-        print(f"\n[DATA CHUNKER] Split data into {num_chunks} chunks:")
-        for i, chunk in enumerate(chunks, 1):
-            pct = (len(chunk)/len(text)*100) if len(text)>0 else 0
-            print(f"  Chunk {i}: {len(chunk)} chars ({pct:.1f}%)")
-        
+        idx = 0
+        N = len(text)
+
+        while idx < N:
+            end_idx = min(idx + target_chunk_size, N)
+
+            # Look ahead for next section boundary
+            match = DataChunker.SECTION_PATTERN.search(text, pos=end_idx)
+
+            if match:
+                split_at = match.start()
+            else:
+                split_at = end_idx  # fallback to simple split
+
+            # Add cleaned chunk
+            chunk = text[idx:split_at].strip()
+            if chunk:
+                chunks.append(chunk)
+
+            idx = split_at
+
+        # Logging
+        print(f"\n[DATA CHUNKER] Created {len(chunks)} semantic chunks:")
+        for i, c in enumerate(chunks, 1):
+            pct = (len(c) / len(text)) * 100
+            print(f"  Chunk {i}: {len(c)} chars ({pct:.1f}%)")
+
         return chunks
+
+
