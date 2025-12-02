@@ -46,6 +46,9 @@ python3 main.py process --input ./input.tex --out ./output --api-token hf_xxx
 - `--compile`: Compile LaTeX to PDF (requires pdflatex)
 - `--chunks`: Number of chunks to split data into (default: 5)
 
+## Architecture
+![Architecture](block.png)
+
 ## Pipeline Steps
 
 1. **Extract**: Read PDF or TEX file line by line
